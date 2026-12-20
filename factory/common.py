@@ -17,7 +17,9 @@ def load_env():
 
 
 load_env()
-env = os.environ.get
+def env(key, default=None):
+    """An empty value counts as missing (GitHub Actions passes unset secrets and variables as "")."""
+    return os.environ.get(key) or default
 
 
 def log(*a):
