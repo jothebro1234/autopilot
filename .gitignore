@@ -6,3 +6,4 @@ control-room/config.js.bak
 factory/cutscene/node_modules/
 .DS_Store
 factory/gpu/
+setup/private/

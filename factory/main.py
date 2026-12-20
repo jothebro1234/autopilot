@@ -83,7 +83,7 @@ def make(db, reel, settings, slot=None, post=None):
 
 def recent(db):
     since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
-    rows = db.select("posts", f"select=id,topic,hook,source_url,status,deny_reason,style&created_at=gte.{since}")
+    rows = db.select("posts", f"select=id,topic,hook,source_url,status,deny_reason,style&created_at=gte.{since.replace('+', '%2B')}")
     urls = {r["source_url"] for r in rows if r.get("source_url")}
     denied = [f"{r['style']} about {r['topic']}" for r in rows if r["status"] == "denied" and r.get("deny_reason")]
     done = [r["topic"] for r in rows if r.get("topic")][-15:]

@@ -239,7 +239,7 @@ def run():
         log("no platform is connected yet; nothing to post")
         return
     now = datetime.now(timezone.utc).isoformat()
-    due = db.select("posts", f"select=*&status=eq.approved&scheduled_at=lte.{now}&order=scheduled_at.asc&limit=3")
+    due = db.select("posts", f"select=*&status=eq.approved&scheduled_at=lte.{now.replace('+', '%2B')}&order=scheduled_at.asc&limit=3")
     if not due:
         log("nothing due")
         return
