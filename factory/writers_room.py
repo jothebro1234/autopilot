@@ -94,18 +94,27 @@ def script(idea, notes):
             "Before answering, cut every sentence to its shortest, most specific form.\n"
             'JSON: {"title":"3-6 words","caption":"short post caption","hashtags":["..."],"shots":[{"line":"In this town, ... *word* ...","set":"street","time":"night","fx":"","sfx":"",'
             '"cam":{"type":"wide","on":"","push":0.2,"shake":0},"actors":[{"id":"dex","spot":"center","face":"cam","act":"idle","expr":"neutral"}]}]}')
-    return _llm(STORY, user, 6000, temperature=0.7, effort="medium")
+    for attempt in range(3):
+        try:
+            return _llm(STORY, user, 14000, temperature=0.7, effort="medium")
+        except Exception as e:
+            log(f"script try {attempt + 1} failed:", str(e)[:120])
+    raise RuntimeError("could not write the script")
 
 
 def punch_up(draft):
     lines = "\n".join(f"{x.get('who')}: {x.get('line') or '(silent beat)'}" for x in draft.get("shots", []))
     user = ("Here is a draft episode. Be brutally honest: which lines are flat, vague, or explain too much? Then:\n"
-            "1) Write 5 alternative final lines that flip everything (the narrator/family member was the thing, the rule protected the monster, it was never about what we thought). Pick the one that gives chills.\n"
-            "2) Rewrite the whole episode: every line shorter and more specific, one dry joke every ~15 s, a clock said out loud. Keep line 1 the rule. Keep 1-2 places and the same cast. "
+            "1) Write 5 alternative final lines: a callback to the rule's funny consequence that lands as the last laugh. Pick the funniest.\n"
+            "2) Rewrite the whole episode: every line shorter and more specific, a joke every ~10 s with a visible gag the characters act out, a deadline said out loud. Keep line 1 the rule. Keep 1-2 places and the same cast. "
             "Keep the same JSON shot format and keep camera, actors, sfx choices sensible for each new line.\n"
             f"Draft:\n{lines}\nDraft JSON:\n{json.dumps(draft)}\n"
             'JSON: {"flat":["..."],"endings":["..."],"best_ending":"...","episode":{same format as draft}}')
-    r = _llm(STORY, user, 7000, temperature=0.6, effort="high")
+    try:
+        r = _llm(STORY, user, 16000, temperature=0.6, effort="medium")
+    except Exception as e:                      # keep the draft rather than lose the reel
+        log("punch-up skipped:", str(e)[:120])
+        return draft
     ep = r.get("episode") or {}
     return ep if ep.get("shots") else draft
 
@@ -184,7 +193,11 @@ def write_stories(n=1, inspiration="", avoid=()):
     out = []
     for idea, notes in judge(ideas, n):
         log("picked:", idea.get("rule"))
-        st = clean(punch_up(script(idea, notes)))
+        try:
+            st = clean(punch_up(script(idea, notes)))
+        except Exception as e:
+            log("story failed, skipping:", str(e)[:160])
+            continue
         st["premise"] = idea
         out.append(st)
     return out, ideas
