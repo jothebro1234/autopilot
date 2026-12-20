@@ -52,9 +52,18 @@ def make(db, reel, settings, slot=None, post=None):
         mp4 = work / "reel.mp4"
         if reel.get("format") == "story":
             import town
+            from jobs import Jobs
+            jobs = Jobs(db)
+            jid = jobs.start("factory", f"Making reel: {reel['hook']}", "Voice, animation and sound", 10, eta_s=600)
             raw = work / "raw.mp4"
-            dur = town.make(reel["story"], raw)
-            shrink(raw, mp4)
+            try:
+                dur = town.make(reel["story"], raw)
+                jobs.update(jid, stage="Uploading", progress=90)
+                shrink(raw, mp4)
+            except Exception as e:
+                jobs.fail(jid, str(e)[:200])
+                raise
+            jobs.done(jid, "Ready for your OK")
         elif reel.get("format") == "meme":
             dur = render.render_meme(reel, mp4)
         else:
