@@ -82,7 +82,12 @@ def youtube(db, post, mp4):
 
 
 # ---------------------------------------------------------------- Instagram Reels
-IG = "https://graph.instagram.com/v21.0"
+IG_HOSTS = {"ig": "https://graph.instagram.com/v21.0", "fb": "https://graph.facebook.com/v21.0"}
+
+
+def ig_base(tok):
+    """Instagram-login tokens (IG...) use graph.instagram.com; business / system-user tokens (EAA...) use graph.facebook.com."""
+    return IG_HOSTS["ig"] if tok.startswith("IG") else IG_HOSTS["fb"]
 
 
 def ig_ready():
@@ -91,6 +96,8 @@ def ig_ready():
 
 def ig_token(db):
     tok = secret(db, "IG_ACCESS_TOKEN")
+    if not tok.startswith("IG"):                           # system-user tokens never expire
+        return tok
     try:                                                   # long-lived tokens last 60 days; refresh keeps it alive
         r = requests.get("https://graph.instagram.com/refresh_access_token",
                          params={"grant_type": "ig_refresh_token", "access_token": tok}, timeout=30)
@@ -104,6 +111,7 @@ def ig_token(db):
 
 def instagram(db, post, video_url, trial):
     tok, uid = ig_token(db), env("IG_USER_ID")
+    IG = ig_base(tok)
     data = {"media_type": "REELS", "video_url": video_url, "caption": caption(post)[:2200],
             "share_to_feed": "true", "access_token": tok}
     if trial:                                              # trial reel: shown to non-followers first
