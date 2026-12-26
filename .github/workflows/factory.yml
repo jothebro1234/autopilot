@@ -6,7 +6,7 @@ on:
     inputs:
       mode:    { description: "fill, regen or test", default: "fill" }
       post_id: { description: "post id for regen", default: "" }
-concurrency: { group: factory, cancel-in-progress: false }
+concurrency: { group: "factory-${{ inputs.mode || 'fill' }}-${{ inputs.post_id }}", cancel-in-progress: false }
 jobs:
   make:
     runs-on: ubuntu-latest

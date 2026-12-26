@@ -4,6 +4,7 @@ on:
     - cron: "*/15 * * * *"       # every 15 min: the trend agent scrolls, then due reels get posted
   workflow_dispatch:
 concurrency: { group: agent, cancel-in-progress: false }
+permissions: { contents: read, actions: write }
 jobs:
   scroll-and-post:
     runs-on: ubuntu-latest
@@ -28,6 +29,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install -q requests
+      - run: python factory/regen_watch.py
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
       - run: python factory/publisher.py
       - run: python factory/trainer.py
         continue-on-error: true

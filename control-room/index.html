@@ -634,15 +634,16 @@ const drawFrame=()=>{
 const loop=()=>{drawFrame();if(playing)tick=requestAnimationFrame(loop)};
 
 /* ---------- queue ---------- */
-let denyOpen=false,denyPick=new Set();
+let denyOpen=false,denyPick=new Set(),qpick=null;
 const REASONS=['Boring hook','Wrong facts','Off niche','Bad footage','Voice sounds off','Already covered'];
 const renderQueue=()=>{
   const P=rows.map(view),now=new Date();
   const open=P.filter(p=>p.status==='pending'||p.regen).sort((a,b)=>a.when-b.when);
-  const qday=open[0]?open[0].when:addDays(day0,1);
+  const picked=qpick&&P.find(x=>x.id===qpick);
+  const qday=picked?picked.when:open[0]?open[0].when:addDays(day0,1);
   const q=latestPerSlot(P.filter(p=>dkey(p.when)===dkey(qday))).sort((a,b)=>a.when-b.when);
   const pend=q.filter(p=>p.status==='pending'||p.regen);
-  if(!pend.find(p=>p.id===cur))cur=(pend[0]||open[0]||{}).id;
+  if(!(picked&&q.find(p=>p.id===cur))&&!pend.find(p=>p.id===cur))cur=(pend[0]||open[0]||{}).id;
   $('#qtitle').textContent=`Reels for ${dayLabel(qday)}`;
   $('#qsub').textContent=pend.length?`${pend.length} of ${q.length} waiting for you. Approved reels post at their slot time.`:q.length?`All ${q.length} slots are decided. The factory makes the next batch each morning.`:'Nothing made yet. The factory makes the next batch each morning.';
   $('#slots').innerHTML=q.map((p,i)=>`<button class="slot ${p.status!=='pending'&&!p.regen?'done':''}" data-id="${p.id}" aria-pressed="${p.id===cur}">
@@ -663,7 +664,7 @@ const renderQueue=()=>{
   const dis=p.regen?'disabled':'';
   $('#qbody').innerHTML=`<div class="q">
    <div class="phone"><div class="screen">${screen}
-     ${p.regen?'<div class="regen"><div><div class="spin"></div>The factory is making another version.<br><span class="mute small">Usually 3 to 5 minutes.</span></div></div>':''}
+     ${p.regen?'<div class="regen"><div><div class="spin"></div>The factory is making another version.<br><span class="mute small">Usually under an hour. The old version stays until the new one is ready.</span></div></div>':''}
    </div></div>
    <div class="detail">
      <div class="meta"><span>Posts ${esc(dname(p.when))}, ${esc(tname(p.when))}</span><span>${p.duration} seconds</span><span>Topic: ${esc(p.topic)}</span><span>Version ${p.ver}</span></div>
@@ -682,9 +683,10 @@ const renderQueue=()=>{
 };
 const closeDeny=()=>{denyOpen=false;denyPick.clear()};
 document.addEventListener('click',e=>{
+  const a=e.target.closest('a[data-open]');if(a){qpick=cur=+a.dataset.open;closeDeny();if(location.hash==='#queue')renderQueue();return}
   const b=e.target.closest('button');if(!b||b.disabled)return;
   const p=curView;
-  if(b.classList.contains('slot')){cur=+b.dataset.id;closeDeny();renderQueue();return}
+  if(b.classList.contains('slot')){cur=+b.dataset.id;qpick=cur;closeDeny();renderQueue();return}
   if(b.id==='pp'){if(playing){off=elapsed();playing=false}else{start=performance.now();playing=true}renderQueue();return}
   if(b.id==='bA'){closeDeny();act(p.id,{status:'approved'},`Approved. Posts ${dname(p.when)} at ${tname(p.when)}.`);return}
   if(b.id==='bN'){closeDeny();act(p.id,{status:'regenerating'},'Asked the factory for another version.').then(ok=>{if(ok&&!LIVE)fakeFactory(p.id)});return}
@@ -710,7 +712,7 @@ const renderCal=()=>{
       const lab={posted:'Posted',approved:'Approved',pending:p.regen?'Being remade':'Needs review',failed:'Failed'}[st];
       return `<div class="cell ${st}"><div class="t"><span>${tname(p.when)}</span><span>${lab}</span></div><div class="h">${esc(p.hook)}</div><div class="pl">${PL(p)}</div>
        ${p.status==='failed'?`<div class="small" style="color:#ffb3a6">${esc(p.error||'Unknown error')}</div><button data-retry="${p.id}">Retry</button>`:''}
-       ${p.status==='pending'?`<a href="#queue">Review it</a>`:''}</div>`}).join('');
+       ${p.video||p.status==='pending'?`<a href="#queue" data-open="${p.id}">${p.status==='pending'?'Review it':'Watch'}</a>`:''}</div>`}).join('');
     out.push(`<div class="day ${d===0?'today':''}"><div><b>${d===0?'Today':d===1?'Tomorrow':day.toLocaleDateString(undefined,{weekday:'long'})}</b><span class="small mute">${day.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span></div><div class="cells">${cells}</div></div>`)}
   // failed reels older than the week still need a retry button
   const old=rows.map(view).filter(p=>p.status==='failed'&&p.when<addDays(day0,-3));
