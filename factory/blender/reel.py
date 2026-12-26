@@ -21,10 +21,31 @@ FACES = ["neutral", "talk", "happy", "laugh", "shock", "scared", "sad", "angry",
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 rig.render_settings(W, H, samples=SAMPLES)
+def use_gpu():
+    """Cycles on an NVIDIA GPU (Kaggle T4): OptiX if it works, else CUDA. Returns the backend or None."""
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for backend in ("OPTIX", "CUDA"):
+        try:
+            prefs.compute_device_type = backend
+            prefs.refresh_devices() if hasattr(prefs, "refresh_devices") else prefs.get_devices()
+            devs = [d for d in prefs.devices if d.type == backend]
+            if devs:
+                for d in prefs.devices:
+                    d.use = d.type == backend
+                print("GPU", backend, [d.name for d in devs], flush=True)
+                return backend
+        except Exception as e:
+            print("GPU try", backend, e, flush=True)
+    return None
+
+
+if "gpu" in argv and use_gpu():
+    argv.append("cpu")
+    bpy.context.scene.cycles.device = "GPU"
 if "cpu" in argv:
     _sc = bpy.context.scene
     _sc.render.engine = "CYCLES"
-    _sc.cycles.device = "CPU"
+    _sc.cycles.device = "GPU" if "gpu" in argv else "CPU"
     _sc.cycles.samples = max(8, SAMPLES)
     _sc.cycles.use_adaptive_sampling = True
     _sc.cycles.use_denoising = True
