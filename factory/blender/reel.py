@@ -231,6 +231,10 @@ def apply(c, P, f):
     key(c["chest"], "rotation_euler", (P["tx"], -P.get("tz_rot", 0.0), P["ty"]), f)
     key(c["neck"], "rotation_euler", (P["hx"], -P["hz"], P["hy"]), f)
     L, R = c["arms"]
+    if P["aL"][0] < -2.0 and P["aL"][1] >= 0:        # arms up: keep them outside the head
+        P["aL"][1] = max(P["aL"][1], 0.62)
+    if P["aR"][0] < -2.0 and P["aR"][1] <= 0:
+        P["aR"][1] = min(P["aR"][1], -0.62)
     key(L, "rotation_euler", (P["aL"][0], -P["aL"][1], 0.0), f)
     key(R, "rotation_euler", (P["aR"][0], -P["aR"][1], 0.0), f)
     key(c["legs"][0], "rotation_euler", (P["lL"], 0.0, 0.0), f)

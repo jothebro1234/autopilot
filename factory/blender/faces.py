@@ -93,7 +93,16 @@ def draw_all():
             for x in (120, 392):
                 d.ellipse([x - 34, 280, x + 34, 316], fill=(244, 114, 182, 120))
         im.save(OUT / f"{name}.png")
-    return list(FACES)
+    im, d = base()                       # the mystery creature: two glowing eyes, nothing else
+    from PIL import ImageFilter
+    for x in (180, 332):
+        d.ellipse([x - 60, 150, x + 60, 270], fill=(253, 224, 71, 150))
+    im = im.filter(ImageFilter.GaussianBlur(22))
+    d = ImageDraw.Draw(im)
+    for x in (180, 332):
+        d.ellipse([x - 34, 178, x + 34, 242], fill=(255, 251, 200, 255))
+    im.save(OUT / "glow.png")
+    return list(FACES) + ["glow"]
 
 
 if __name__ == "__main__":

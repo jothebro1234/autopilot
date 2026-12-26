@@ -8,11 +8,6 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo snap install blender --classic && sudo apt-get install -y -qq xvfb libegl1 libgl1-mesa-dri
       - run: blender --version | head -1 && nproc
-      - name: eevee (software GPU)
-        run: |
-          start=$(date +%s)
-          xvfb-run -a -s "-screen 0 1280x1024x24" blender -b -P factory/blender/reel.py -- factory/blender/test-spec.json out/eevee 720 1280 12 range 170 181 2>&1 | grep -E "REEL|Error|Fra:" | tail -8 || true
-          echo "EEVEE_SECONDS $(( $(date +%s) - start ))"; ls out/eevee | wc -l
       - name: cycles cpu
         run: |
           start=$(date +%s)
