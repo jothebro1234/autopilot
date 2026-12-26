@@ -69,11 +69,20 @@ def _llm(system, user, max_tokens, temperature=0.8, effort="low"):
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     if "gpt-oss" in model:
         body["reasoning_effort"] = effort          # keeps hidden thinking (and tokens) small
-    for attempt in range(4):
+    for attempt in range(7):
         r = requests.post(f"{base}/chat/completions", json=body, timeout=90,
                           headers={"Authorization": f"Bearer {env('LLM_API_KEY')}"})
         if r.status_code == 429 or r.status_code >= 500:
             time.sleep(10 * (attempt + 1))
+            continue
+        if r.status_code == 413:                 # free tier: tokens per minute; ask for less and wait for the window
+            body["max_tokens"] = max(2500, int(body["max_tokens"] * 0.6))
+            log(f"LLM over the per-minute limit, waiting (max_tokens {body['max_tokens']})")
+            time.sleep(35)
+            continue
+        if r.status_code == 400 and "json_validate_failed" in r.text:   # the model fumbled its JSON: just ask again
+            log("LLM gave broken JSON, asking again")
+            body["temperature"] = max(0.3, body["temperature"] - 0.2)
             continue
         if r.status_code >= 300:
             raise RuntimeError(f"LLM {r.status_code}: {r.text[:300]}")
@@ -81,7 +90,11 @@ def _llm(system, user, max_tokens, temperature=0.8, effort="low"):
         u = data.get("usage", {})
         log(f"LLM {model}: {u.get('prompt_tokens')} in + {u.get('completion_tokens')} out tokens")
         txt = data["choices"][0]["message"]["content"]
-        obj = json.loads(txt[txt.find("{"): txt.rfind("}") + 1])
+        try:
+            obj = json.loads(txt[txt.find("{"): txt.rfind("}") + 1])
+        except ValueError:
+            log("LLM reply was not JSON, asking again")
+            continue
         obj["_tokens"] = u.get("total_tokens", 0)
         return obj
     raise RuntimeError("LLM kept refusing (rate limit or outage)")

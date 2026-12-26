@@ -35,22 +35,19 @@ SFX = ["", "hit", "riser", "boom", "whoosh", "crickets", "knock", "sting", "gasp
 SPOTS = {"left": -3.6, "center": 0, "right": 3.6, "farleft": -7, "farright": 7}
 BASE_Z = {"street": 3, "room": -1, "class": -4.8, "party": 1, "woods": 0, "square": -4}
 
-STORY = """You are the writers' room for "In this town": 60-120 second vertical story reels acted by blocky toy characters.
-We studied the full scripts of the biggest ones (6M-17.9M views). The best template right now (clever underdog):
-1. Line 1: "In this town, <one strange rule>." Then the FUNNY VISIBLE CONSEQUENCE of breaking it (your shoelaces tie
-   themselves and you face-plant; your hair grows; you float away).
-2. A fast montage of 5-8 hilarious, oddly specific world details with names and numbers ("Ezekiel is 43. He's still
-   waiting." / "It costs $50 to ask." / "He's asked her 11 times."). This is where most of the laughs are.
-3. "My name is <kid>" + the narrator's unfair personal problem (matched with Nancy, who is 89 and runs the bait shop).
-4. A smug rival (often the mayor's kid) and something the narrator wants (a crush, a title, a prize).
-5. A deadline ("Friday is match day") and a Monday/Tuesday/Wednesday/Thursday montage of comic failures, each one
-   quietly planting a clue.
-6. "That's when I understood": the rule's EXACT wording never said what everyone assumed. The loophole is clever and fair:
-   the clues were all shown earlier.
-7. Public climax in front of the whole town: the narrator uses the loophole, the rival gets the funny consequence.
-8. Last line is a callback to the consequence ("Hank's shoelaces are still tied."). Nothing after it.
-Alternative template (eerie): rule, price, first-person kid, "tonight", ticking clock, mid twist, final line flips everything.
-Style: first person, short sentences (max 14 words), one sentence per shot, a joke at least every 10 seconds, 220-330 words.
+STORY = """You are the writers' room for "In this world": 2-minute vertical story reels acted by blocky toy characters.
+The format behind the biggest channel of this kind (20-34M views a Short, studied from full transcripts):
+1. "In this world, <one strange rule>." (powers, keys, doors, colours, names, what you eat...) The rule must be VISUAL.
+2. Three quick examples with names and specifics ("Bram's key opens the bakery, so he gets free bread forever.").
+3. "And there's only one rule: ..." then "But here's the weird part: ..." (a mystery nobody explains).
+4. "Me? ..." / "My name is ...": the narrator kid got the WORST, most useless version (a key to the broom cupboard).
+   A bully or rival got the best one and mocks them (a nickname that sticks).
+5. A disaster hits the town. Every strong kid's power fails one by one.
+6. The useless power turns out to be the only thing that works, because of a detail set up earlier. The weird part is explained.
+7. The town sees it. The last line pays off the nickname or the rule.
+Tone: wonder plus funny, warm, a little eerie; first person; short clear sentences; specific names and numbers.
+Length: 380-420 words, about 2 minutes. A NEW SHOT ON ALMOST EVERY SENTENCE (45-70 shots) - that's what keeps people watching.
+Title: 3-6 words plus exactly one emoji at the end.
 Voice direction tags you may put at the start of a line: [excited] [whisper] [sad] [angry] [shouting] [scared] [dramatic].
 Not allowed: real people, brands, games, gore, self-harm, sexual content, AI/technology.
 Reply with JSON only."""
@@ -64,7 +61,7 @@ def _cast_txt():
 
 def pitch(n=12, inspiration="", avoid=()):
     user = (f"Pitch {n} completely different episodes. Each needs a rule nobody has used before, a price, a mid twist and a final "
-            f"line that flips everything. Mostly clever-underdog comedy like the template (a funny rule, a rival, a loophole twist); about one in four eerie. Cast:\n{_cast_txt()}\n"
+            f"line that flips everything. Follow the In-this-world format: a visual rule, the narrator gets the useless version, a disaster where only it works. Cast:\n{_cast_txt()}\n"
             f"Places: {', '.join(SETS)}.\n"
             + (f"Things trending right now you may riff on (don't copy): {inspiration}\n" if inspiration else "")
             + (f"Do NOT reuse these: {'; '.join(avoid)}\n" if avoid else "")
@@ -83,45 +80,88 @@ def judge(ideas, k=1):
 
 
 def script(idea, notes):
-    user = (f"Write the episode as a shot list. Idea: {json.dumps(idea)}\nEditor notes: {json.dumps(notes)}\n"
-            f"Cast:\n{_cast_txt()}\nPlaces: {json.dumps(SETS)}\n"
-            "Rules: one sentence per shot, 26-36 shots. The narrator is a kid cast member speaking as 'I' (who='narrator' always). "
-            "Wrap 1-2 key words per line in *stars* (they get coloured captions). time: day/dusk/night (scary parts at night). "
-            "fx: red (creature or danger), flash (sudden reveal), dark (dread), or empty. sfx max 7: riser (before a reveal), hit (the reveal), whoosh (time jump), knock, sting (creepy realisation), gasp. Footsteps are added automatically. "
-            "Camera: wide to set up a place, close on faces for reactions, low + shake for the creature, ots for confrontations, push for dread. "
-            "SHOW, DON'T TELL: every object a line mentions (jellybeans, pizza, a clock, money, a trophy...) MUST be in that shot's props, "
-            "and the characters must DO the line (eat, throw, run, panic, celebrate, hold the thing). At least 2 actors in every shot except close-ups. "
-            "Nobody stands idle. About 1 shot in 4 is an insert close-up of the key object (cam on: 'prop'). "
-            "props: [{\"item\":\"jellybeans\",\"emoji\":\"🫘\",\"where\":\"hand|front|ground|pile|rain|giant\",\"holder\":\"actor id when where=hand\",\"size\":1}] "
-            "(rain = it falls from the sky, pile = lots on the ground, giant = huge behind them, front = hero shot floating in front). "
-            "A cast member may have hair (0-9, length of long hair) or grow [from, to] to make hair grow during the shot. "
-            f"actors: id, spot ({'/'.join(SPOTS)}), face ('cam','left','right' or an actor id), act ({'/'.join(ACTS)}), expr ({'/'.join(EXPRS)}, creature: glow), optional enter left/right.\n"
-            "Before answering, cut every sentence to its shortest, most specific form.\n"
-            'JSON: {"title":"3-6 words","caption":"short post caption","hashtags":["..."],"shots":[{"line":"In this town, ... *word* ...","set":"street","time":"night","fx":"","sfx":"",'
-            '"cam":{"type":"wide","on":"","push":0.2,"shake":0},"actors":[{"id":"dex","spot":"center","face":"cam","act":"idle","expr":"neutral"}]}]}')
+    """Step 1: the story as plain sentences (quality first). Step 2: a shot breakdown, a few lines at a time."""
+    user = (f"Write the full episode. Idea: {json.dumps(idea)}\nEditor notes: {json.dumps(notes)}\n"
+            f"Cast you can use (blocky toy characters):\n{_cast_txt()}\n"
+            "Follow the format exactly, beat by beat. 380-420 words, one sentence per line, each 5-16 words, natural and vivid, "
+            "first person. Never repeat a beat. Exactly one climax. End on the payoff line and stop. "
+            "Wrap 1-2 key words per line in *stars*. You may start a line with a voice tag like [whisper] or [excited]. "
+            "Use brand-new names, numbers and details (nothing from the example episode).\n"
+            'JSON: {"title":"3-6 words + 1 emoji","caption":"short post caption","hashtags":["..."],"lines":["In this world, ..."]}')
     for attempt in range(3):
         try:
-            return _llm(STORY, user, 14000, temperature=0.7, effort="medium")
+            r = _llm(STORY, user, 9000, temperature=0.8, effort="medium")
+            if len(r.get("lines") or []) >= 25:
+                break
+            log(f"script too short ({len(r.get('lines') or [])} lines), retrying")
         except Exception as e:
             log(f"script try {attempt + 1} failed:", str(e)[:120])
-    raise RuntimeError("could not write the script")
+    else:
+        raise RuntimeError("could not write the script")
+    lines = [str(x).strip() for x in r["lines"] if str(x).strip()][:80]
+    r = {k: r.get(k) for k in ("title", "caption", "hashtags")}
+    r["shots"] = [{"line": l} for l in lines]
+    return r
+
+
+def breakdown(draft):
+    """Shot list for already-written lines, in small batches so the free model stays sharp."""
+    lines = [x["line"] for x in draft["shots"]]
+    shots, prev = [], ""
+    for i in range(0, len(lines), 10):
+        part = lines[i:i + 10]
+        user = (f"Make the shot list for these narrator lines (numbered from {i + 1}). One shot per line, same order, same count ({len(part)}).\n"
+                + "\n".join(f"{i + 1 + n}. {l}" for n, l in enumerate(part)) +
+                (f"\nPrevious shot for continuity: {prev}\n" if prev else "\n") +
+                f"Cast:\n{_cast_txt()}\nPlaces: {json.dumps(SETS)}\n"
+                "SHOW, DON'T TELL: every object a line mentions MUST be in that shot's props, and the characters must DO the line "
+                "(eat, throw, run, panic, celebrate, hold the thing). At least 2 actors in every shot except close-ups; nobody idle. "
+                "About 1 shot in 4 is an insert close-up of the key object (cam on: 'prop'). Vary the camera every shot. "
+                "time: day/dusk/night. fx: red/flash/dark or empty. sfx (sparingly): riser, hit, whoosh, knock, sting, gasp.\n"
+                f"actors: id, spot ({'/'.join(SPOTS)}), face ('cam','left','right' or an actor id), act ({'/'.join(ACTS)}), expr ({'/'.join(EXPRS)}), optional enter left/right.\n"
+                'props: [{"item":"short name","emoji":"one emoji","where":"hand|front|ground|pile|rain|giant","holder":"actor id if hand","size":1}]\n'
+                'JSON: {"shots":[{"set":"street","time":"day","fx":"","sfx":"","cam":{"type":"medium","on":"dex","push":0.2,"shake":0},'
+                '"actors":[{"id":"dex","spot":"center","face":"cam","act":"talk","expr":"happy"}],"props":[]}]}')
+        got = []
+        for attempt in range(3):
+            try:
+                got = _llm(STORY, user, 4500, temperature=0.5, effort="low").get("shots") or []
+                if got:
+                    break
+            except Exception as e:
+                log(f"breakdown {i}: try {attempt + 1} failed:", str(e)[:120])
+        for n, l in enumerate(part):
+            sh = dict(got[n]) if n < len(got) and isinstance(got[n], dict) else (dict(shots[-1]) if shots else {})
+            sh["line"] = l
+            shots.append(sh)
+        prev = json.dumps({k: shots[-1].get(k) for k in ("set", "time", "actors")})[:400]
+    draft["shots"] = shots
+    return draft
 
 
 def punch_up(draft):
-    lines = "\n".join(f"{x.get('who')}: {x.get('line') or '(silent beat)'}" for x in draft.get("shots", []))
-    user = ("Here is a draft episode. Be brutally honest: which lines are flat, vague, or explain too much? Then:\n"
-            "1) Write 5 alternative final lines: a callback to the rule's funny consequence that lands as the last laugh. Pick the funniest.\n"
-            "2) Rewrite the whole episode: every line shorter and more specific, a joke every ~10 s with a visible gag the characters act out, a deadline said out loud. Keep line 1 the rule. Keep 1-2 places and the same cast. "
-            "Keep the same JSON shot format and keep camera, actors, sfx choices sensible for each new line.\n"
-            f"Draft:\n{lines}\nDraft JSON:\n{json.dumps(draft)}\n"
-            'JSON: {"flat":["..."],"endings":["..."],"best_ending":"...","episode":{same format as draft}}')
+    """Rewrite only the spoken lines (small request, fits the free limits); the visuals of each shot stay."""
+    shots = draft.get("shots", [])
+    lines = [x.get("line") or "" for x in shots]
+    user = ("Here are the narrator lines of a draft episode, one per shot. Make it FUNNIER and clearer: "
+            "natural full sentences (6-16 words), a joke at least every 10 seconds, specific numbers and names, a clear deadline, "
+            "a loophole twist that was set up by earlier lines, and a final line that is a callback and the last laugh. "
+            "Keep exactly the same number of lines and keep each line about the same moment as before (the visuals are already made). "
+            "Keep *stars* around 1-2 key words per line and keep any [tags].\n"
+            + json.dumps(lines, ensure_ascii=False) +
+            '\nJSON: {"lines":["..."]}')
     try:
-        r = _llm(STORY, user, 16000, temperature=0.6, effort="medium")
-    except Exception as e:                      # keep the draft rather than lose the reel
+        new = _llm(STORY, user, 6000, temperature=0.7, effort="medium").get("lines") or []
+    except Exception as e:
         log("punch-up skipped:", str(e)[:120])
         return draft
-    ep = r.get("episode") or {}
-    return ep if ep.get("shots") else draft
+    if len(new) != len(lines):
+        log(f"punch-up gave {len(new)} lines for {len(lines)}; keeping the draft")
+        return draft
+    for x, l in zip(shots, new):
+        if isinstance(l, str) and l.strip():
+            x["line"] = l.strip()
+    return draft
 
 
 def a_id_pool(acts):
@@ -136,7 +176,7 @@ def a_id_pool(acts):
 def clean(raw):
     """Turn the writer's shot list into exactly what town.py renders. Anything invalid is fixed or dropped."""
     shots = []
-    for s in raw.get("shots", [])[:40]:
+    for s in raw.get("shots", [])[:90]:
         st = s.get("set") if s.get("set") in SETS else (shots[-1]["set"] if shots else "street")
         z0 = BASE_Z[st]
         acts = []
@@ -245,7 +285,7 @@ def write_stories(n=1, inspiration="", avoid=()):
     for idea, notes in judge(ideas, n):
         log("picked:", idea.get("rule"))
         try:
-            st = clean(punch_up(script(idea, notes)))
+            st = clean(breakdown(punch_up(script(idea, notes))))
         except Exception as e:
             log("story failed, skipping:", str(e)[:160])
             continue

@@ -270,6 +270,95 @@ def _words(i, raw, line, ws, t):
     return [{"s": round(t + b, 3), "e": round(t + e, 3), "w": w, "k": i, "p": punct[j], "key": keys[j]} for j, (b, e, w) in enumerate(ws)]
 
 
+def blender_bin():
+    import shutil
+    for p in (env_get("BLENDER"), "/Applications/Blender.app/Contents/MacOS/Blender", shutil.which("blender")):
+        if p and pathlib.Path(p).exists():
+            return p
+    return None
+
+
+def env_get(k):
+    import os
+    return os.environ.get(k) or None
+
+
+def emoji_pngs(shots, td):
+    """A picture for every prop's emoji (used when the 3D library has no model for the item)."""
+    from PIL import Image, ImageDraw, ImageFont
+    fonts = [("/System/Library/Fonts/Apple Color Emoji.ttc", 160), ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109)]
+    font = None
+    for path, size in fonts:
+        try:
+            font = ImageFont.truetype(path, size); break
+        except OSError:
+            continue
+    for si, s in enumerate(shots):
+        for pi, p in enumerate(s.get("props") or []):
+            e = (p.get("emoji") or "").strip()
+            if not e or not font:
+                continue
+            im = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+            try:
+                ImageDraw.Draw(im).text((100, 100), e, font=font, anchor="mm", embedded_color=True)
+            except Exception:
+                continue
+            if im.getbbox():
+                path = td / f"emoji_{si}_{pi}.png"
+                im.resize((512, 512), Image.LANCZOS).save(path)
+                p["png"] = str(path)
+
+
+def blender_video(spec, words, td, silent, story):
+    """Blender renders the frames; ffmpeg adds the big one-word captions."""
+    frames = td / "frames"
+    w, h, samples = story.get("size", (1080, 1920, 16)) if isinstance(story.get("size"), (list, tuple)) else (1080, 1920, 16)
+    t0 = time.time()
+    (ROOT / "out").mkdir(exist_ok=True)
+    (ROOT / "out" / "last-spec.json").write_text(spec.read_text())
+    r = subprocess.run([blender_bin(), "-b", "-P", str(HERE / "blender" / "reel.py"), "--", str(spec), str(frames), str(w), str(h), str(samples)],
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not any(frames.glob("f_*.jpg")):
+        raise RuntimeError("Blender failed: " + (r.stderr or r.stdout)[-800:])
+    log(f"blender frames: {len(list(frames.glob('f_*.jpg')))} in {time.time() - t0:.0f}s")
+    burn_captions(frames, words)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", "24", "-i", str(frames / "f_%04d.jpg"),
+                    "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", str(silent)], check=True)
+
+
+def burn_captions(frames, words, fps=24):
+    """One big word at a time, white with a thick black outline, popping in on the voice."""
+    from PIL import Image, ImageDraw, ImageFont
+    font_path = str(HERE / "fonts" / "Anton-Regular.ttf")
+    cues = []
+    for i, wd in enumerate(words):
+        txt = re.sub(r"[^\w'!?$%&-]", "", wd["w"]).upper()
+        if not txt:
+            continue
+        end = words[i + 1]["s"] if i + 1 < len(words) and words[i + 1]["s"] - wd["e"] < 0.6 else wd["e"] + 0.35
+        cues.append((wd["s"], end, txt))
+    fonts = {}
+    files = sorted(frames.glob("f_*.jpg"))
+    j = 0
+    for n, fp in enumerate(files):
+        t = n / fps
+        while j < len(cues) and cues[j][1] <= t:
+            j += 1
+        if j >= len(cues) or not (cues[j][0] <= t < cues[j][1]):
+            continue
+        s0, _, txt = cues[j]
+        im = Image.open(fp)
+        W, H = im.size
+        base = min(int(W * 0.15), int(W * 1.55 / max(4, len(txt))))
+        size = int(base * (1 + 0.18 * max(0.0, 1 - (t - s0) / 0.1)))
+        if size not in fonts:
+            fonts[size] = ImageFont.truetype(font_path, size)
+        d = ImageDraw.Draw(im)
+        d.text((W / 2, H * 0.6), txt, font=fonts[size], anchor="mm", fill="white",
+               stroke_width=max(4, size // 9), stroke_fill="black")
+        im.save(fp, quality=92)
+
+
 def make(story, out):
     t0 = time.time()
     with tempfile.TemporaryDirectory() as td:
@@ -344,7 +433,12 @@ def make(story, out):
         spec = td / "story.json"
         spec.write_text(json.dumps({"shots": shots, "words": words}))
         silent = td / "silent.mp4"
-        subprocess.run(["node", str(HERE / "cutscene" / "town.mjs"), str(spec), str(silent)], check=True)
+        if story.get("renderer", "blender") == "blender" and blender_bin():
+            emoji_pngs(shots, td)
+            spec.write_text(json.dumps({"shots": shots, "words": words}))
+            blender_video(spec, words, td, silent, story)
+        else:
+            subprocess.run(["node", str(HERE / "cutscene" / "town.mjs"), str(spec), str(silent)], check=True)
         sound.eerie(td / "music.wav", total, seed=len(story.get("title", ""))) if story.get("mood", "eerie") == "eerie" else music(td / "music.wav", total)
         ins, fc = [], []
         for i, (a, d) in enumerate(parts):
