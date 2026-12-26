@@ -28,7 +28,7 @@ SETS = {"street": "suburban street with houses, a red car, trees",
 TIMES = ["day", "dusk", "night"]
 FX = ["", "red", "flash", "dark"]
 ACTS = ["idle", "walk", "run", "talk", "yell", "laugh", "shock", "cry", "wave", "point", "facepalm", "shrug",
-        "dance", "sit", "fall", "stare", "slam", "scared", "look", "creep"]
+        "dance", "sit", "fall", "stare", "slam", "scared", "look", "creep", "jump", "spin", "eat", "throw", "panic", "celebrate", "sneak", "hold", "reach"]
 EXPRS = ["neutral", "happy", "laugh", "shock", "sad", "angry", "smug", "blank", "scared"]
 CAMS = ["wide", "medium", "close", "low", "high", "full", "ots"]
 SFX = ["", "hit", "riser", "boom", "whoosh", "crickets", "knock", "sting", "gasp"]
@@ -89,6 +89,11 @@ def script(idea, notes):
             "Wrap 1-2 key words per line in *stars* (they get coloured captions). time: day/dusk/night (scary parts at night). "
             "fx: red (creature or danger), flash (sudden reveal), dark (dread), or empty. sfx max 7: riser (before a reveal), hit (the reveal), whoosh (time jump), knock, sting (creepy realisation), gasp. Footsteps are added automatically. "
             "Camera: wide to set up a place, close on faces for reactions, low + shake for the creature, ots for confrontations, push for dread. "
+            "SHOW, DON'T TELL: every object a line mentions (jellybeans, pizza, a clock, money, a trophy...) MUST be in that shot's props, "
+            "and the characters must DO the line (eat, throw, run, panic, celebrate, hold the thing). At least 2 actors in every shot except close-ups. "
+            "Nobody stands idle. About 1 shot in 4 is an insert close-up of the key object (cam on: 'prop'). "
+            "props: [{\"item\":\"jellybeans\",\"emoji\":\"🫘\",\"where\":\"hand|front|ground|pile|rain|giant\",\"holder\":\"actor id when where=hand\",\"size\":1}] "
+            "(rain = it falls from the sky, pile = lots on the ground, giant = huge behind them, front = hero shot floating in front). "
             "A cast member may have hair (0-9, length of long hair) or grow [from, to] to make hair grow during the shot. "
             f"actors: id, spot ({'/'.join(SPOTS)}), face ('cam','left','right' or an actor id), act ({'/'.join(ACTS)}), expr ({'/'.join(EXPRS)}, creature: glow), optional enter left/right.\n"
             "Before answering, cut every sentence to its shortest, most specific form.\n"
@@ -117,6 +122,15 @@ def punch_up(draft):
         return draft
     ep = r.get("episode") or {}
     return ep if ep.get("shots") else draft
+
+
+def a_id_pool(acts):
+    """A cast member who isn't in the shot yet (kids first), to react in the background."""
+    have = {a["id"] for a in acts}
+    for k in ("mira", "kai", "gus", "dex", "nana", "boss"):
+        if k in CAST and k not in have:
+            return k
+    return None
 
 
 def clean(raw):
@@ -149,15 +163,52 @@ def clean(raw):
             acts.append(spec)
         if not acts:
             acts = [{"id": "dex", "at": [0, z0], "face": 0, "act": "idle"}]
+        spread = [0, 3.6, -3.6, 7, -7]                       # never two people in the same spot
+        used = set()
+        for a in acts:
+            if a.get("to"):
+                continue
+            x = a["at"][0]
+            if round(x, 1) in used:
+                x = next(v for v in spread if round(v, 1) not in used)
+                a["at"] = [x, a["at"][1]]
+            used.add(round(x, 1))
         ids = [a["id"] for a in acts]
         who = s.get("who") if s.get("who") in CAST else "narrator"
         if who != "narrator" and who in ids:
             for a in acts:
                 if a["id"] == who and a["act"] in ("idle", "stare"):
                     a["act"] = "talk"
+        props = []
+        for p in (s.get("props") or [])[:3]:
+            if not isinstance(p, dict) or not p.get("item"):
+                continue
+            q = {"item": str(p["item"])[:30], "emoji": str(p.get("emoji") or "")[:4],
+                 "where": p.get("where") if p.get("where") in ("hand", "front", "ground", "pile", "rain", "giant") else "front"}
+            try:
+                q["size"] = max(0.4, min(3.0, float(p.get("size") or 1)))
+            except (TypeError, ValueError):
+                q["size"] = 1.0
+            if q["where"] == "hand":
+                q["holder"] = p.get("holder") if p.get("holder") in ids else ids[0]
+            props.append(q)
+        # nobody just stands there: give idle actors something to do that fits the moment
+        react = ["point", "laugh", "shrug", "shock", "talk"]
+        for n, a in enumerate(acts):
+            if a["act"] == "idle":
+                held = any(p.get("holder") == a["id"] for p in props)
+                a["act"] = "hold" if held else ("talk" if n == 0 else react[(len(shots) + n) % len(react)])
         c = s.get("cam") or {}
         cam = {"type": c.get("type") if c.get("type") in CAMS else "medium"}
-        on = c.get("on") if c.get("on") in ids else (who if who in ids else ids[0])
+        # a lone character in a wide or medium shot gets company reacting to them
+        if len(acts) == 1 and cam["type"] in ("wide", "medium", "full", "high") and a_id_pool(acts):
+            buddy = a_id_pool(acts)
+            acts.append({"id": buddy, "at": [3.6 if acts[0]["at"][0] <= 0 else -3.6, z0 + 0.4], "face": acts[0]["id"],
+                         "act": react[len(shots) % len(react)]})
+            ids.append(buddy)
+        on = "prop" if (c.get("on") == "prop" and props) else (c.get("on") if c.get("on") in ids else (who if who in ids else ids[0]))
+        if cam["type"] == "ots" and on == "prop":
+            cam["type"] = "close"
         if cam["type"] == "ots":
             fr = c.get("from") if c.get("from") in ids and c.get("from") != on else next((i for i in ids if i != on), None)
             if fr:
@@ -173,7 +224,7 @@ def clean(raw):
                     cam[key] = min(hi, v)
             except (TypeError, ValueError):
                 pass
-        shot = {"who": who, "line": str(s.get("line") or "").strip()[:140], "set": st, "cam": cam, "actors": acts,
+        shot = {"who": who, "line": str(s.get("line") or "").strip()[:140], "set": st, "cam": cam, "actors": acts, "props": props,
                 "sfx": s.get("sfx") if s.get("sfx") in SFX else "",
                 "time": s.get("time") if s.get("time") in TIMES else "day", "fx": s.get("fx") if s.get("fx") in FX else ""}
         try:
