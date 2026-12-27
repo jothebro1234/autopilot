@@ -117,6 +117,9 @@ def instagram(db, post, video_url, trial):
     if trial:                                              # trial reel: shown to non-followers first
         data["trial_params"] = '{"graduation_strategy":"SS_PERFORMANCE"}'
     r = requests.post(f"{IG}/{uid}/media", data=data, timeout=60)
+    if not r.ok and trial:                                 # trial reels are not open to every account: post a normal reel
+        data.pop("trial_params", None)
+        r = requests.post(f"{IG}/{uid}/media", data=data, timeout=60)
     if not r.ok:
         raise RuntimeError(f"Instagram: {r.text[:300]}")
     cid = r.json()["id"]
@@ -214,7 +217,7 @@ def publish(db, post, st):
                 if k == "yt":
                     pid, state, link = youtube(db, post, mp4)
                 elif k == "ig":
-                    pid, state, link = instagram(db, post, url, trial=st.get("ig_trial_reels", True))
+                    pid, state, link = instagram(db, post, url, trial=st.get("ig_trial_reels", False))
                 else:
                     pid, state, link = tiktok(db, post, mp4)
                 patch[f"{k}_id"], patch[f"{k}_state"] = pid, state
